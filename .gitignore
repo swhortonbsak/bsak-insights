@@ -1,0 +1,11 @@
+node_modules/
+*.xlsx
+*.xls
+*.csv
+qa/
+*.tar.gz
+
+# Never publish pupil collections.
+**/school-data.js
+**/pupils.json
+**/students.json

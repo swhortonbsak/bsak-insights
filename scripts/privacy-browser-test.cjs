@@ -1,0 +1,21 @@
+const {chromium}=require(process.env.BSAK_PLAYWRIGHT||'playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.BSAK_BROWSER||chromium.executablePath(),headless:true,args:['--no-sandbox']});
+ const page=await browser.newPage(),requests=[];page.on('request',r=>requests.push({url:r.url(),method:r.method()}));
+ await page.goto(process.env.BSAK_TEST_URL||'http://127.0.0.1:5182');
+ await page.waitForSelector('#welcomeLoad');assert.equal(await page.locator('.scope-line').count(),0);
+ assert.equal(await page.evaluate(()=>globalThis.BSAK_COLLECTION!==undefined),false);
+ await page.locator('#workbookInput').setInputFiles('../Copy of 1.2 2026.xlsx');
+ await page.waitForFunction(()=>document.querySelector('.scope-line')?.textContent.includes('414 pupils'));
+ await page.locator('nav [data-view="pupils"]').click();const name=await page.locator('tbody [data-pupil]').first().innerText();
+ await page.locator('tbody [data-pupil]').first().click();assert.ok(await page.locator('#pupilDialog').isVisible());
+ assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+ await page.locator('[data-close]').click();await page.locator('#clearButton').click();
+ assert.equal(await page.locator('#pupilDetail').innerText(),'');assert.equal(await page.locator('#content').innerText().then(s=>s.includes(name)),false);
+ assert.equal(await page.locator('#workbookInput').inputValue(),'');await page.reload();await page.waitForSelector('#welcomeLoad');assert.equal(await page.locator('.scope-line').count(),0);
+ assert.ok(requests.every(r=>r.method==='GET'),'No upload or write requests');
+ const origin=new URL(page.url()).origin;assert.ok(requests.every(r=>new URL(r.url).origin===origin),'No analytics or third-party requests');
+ assert.ok(requests.every(r=>!r.url.match(/\.xlsx?(?:$|[?#])/i)),'Workbook is never requested from the host');
+ await browser.close();console.log('PASS: no preloaded pupil data, no uploads, no browser storage, profile removed on clear, reload requires a workbook.');
+})().catch(e=>{console.error(e.message);process.exit(1)});

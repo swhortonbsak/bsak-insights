@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {parseWorkbook,entriesFor,summary,gradeValue,effortBand,avg} from '../dist/data.mjs';
+const require=createRequire(import.meta.url),XLSX=require('../dist/assets/xlsx.full.min.js');
+const file=process.argv[2]??'../Copy of 1.2 2026.xlsx';const data=parseWorkbook(XLSX.read(readFileSync(file),{type:'buffer'}),XLSX);
+assert.equal(data.students.length,970);assert.equal(new Set(data.students.map(s=>s.id)).size,970);assert.equal(data.point,'AP2');assert.equal(data.subjects.length,41);
+assert.deepEqual([7,8,9,10,11,12,13].map(y=>data.students.filter(s=>s.year===y).length),[138,138,138,137,129,154,136]);
+assert.equal(data.students.filter(s=>s.sen).length,181);assert.equal(data.students.filter(s=>s.eal).length,44);
+assert.equal(gradeValue('D',12,'BTEC Business'),null);assert.equal(gradeValue('D',12,'Biology'),2);assert.equal(gradeValue('N/A',10,'English'),null);assert.equal(gradeValue('',10,'English'),null);assert.equal(gradeValue('U',13,'English'),0);
+assert.equal(effortBand(2.49),'Focussed Support');assert.equal(effortBand(2.5),'Building Consistency');assert.equal(effortBand(3),'BSAK Role Model');assert.equal(effortBand(3.5),'BSAK Exemplar');
+assert.equal(data.benchmarks.gcse.Mathematics['9'],.249);assert.equal(data.benchmarks.alevel.Mathematics['A*'],.209);
+const effortMeans=data.students.map(s=>avg(entriesFor(s).map(e=>e.afl)));const counts=['Focussed Support','Building Consistency','BSAK Role Model','BSAK Exemplar'].map(b=>effortMeans.filter(v=>effortBand(v)===b).length);
+assert.deepEqual(counts,[77,238,573,82]);
+const all=data.students.flatMap(s=>entriesFor(s));assert.ok(Math.abs(summary(all).afl-3.0090508238570433)<.000001);
+const numeric=data.students.filter(s=>s.year<=11).flatMap(s=>entriesFor(s,'Science'));assert.equal(summary(numeric).n,414);assert.ok(Math.abs(summary(numeric).mean-6.306763285)<.000001);
+console.log(JSON.stringify({pupils:data.students.length,subjects:data.subjects.length,point:data.point,aflBands:counts,validGrades:summary(all).n,checks:'passed'}));
